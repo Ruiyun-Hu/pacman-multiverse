@@ -1,15 +1,17 @@
 package pacman.monsters;
 
 public enum MonsterType {
-    Troll;
+    Troll("m_troll.gif"),
+    Orion("ghost_0.gif"),
+    Wizard("ghost_1.gif");
+
+    private final String imageName;
+
+    MonsterType(String imageName) {
+        this.imageName = imageName;
+    }
 
     public String getImageName() {
-        switch (this) {
-            case Troll: return "m_troll.gif";
-            default: {
-                assert false;
-            }
-        }
-        return null;
+        return imageName;
     }
 }
