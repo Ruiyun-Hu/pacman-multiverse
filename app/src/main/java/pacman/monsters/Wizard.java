@@ -55,6 +55,42 @@ public class Wizard extends Monster {
     }
 
     /**
+     * Furious Wizard movement.
+     *
+     * A furious monster may move up to two cells in its chosen direction.
+     * Unlike other monsters, Wizard keeps its ability to pass through a
+     * one-cell-thick wall. If the first cell is a wall and the cell beyond
+     * it is free, the Wizard moves directly to the cell beyond the wall.
+     */
+    @Override
+    protected void moveTwoCellsIfPossible() {
+        Location start = getLocation();
+        Location first = getNextMoveLocation();
+        Location destination;
+
+        if (canMove(first)) {
+            destination = first;
+
+            Location second =
+                    first.getNeighbourLocation(getDirection());
+
+            if (canMove(second)) {
+                destination = second;
+            }
+        } else {
+            destination = tryWallPhase(first);
+        }
+
+        if (destination == null
+                || destination.equals(start)) {
+            return;
+        }
+
+        setLocation(destination);
+        addVisitedList(destination);
+    }
+
+    /**
      * Every new Freeze starts with Wizard allowed
      * to move on the first frozen tick.
      */

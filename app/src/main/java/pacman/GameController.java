@@ -2,79 +2,98 @@ package pacman;
 
 import ch.aplu.jgamegrid.Actor;
 import ch.aplu.jgamegrid.Location;
+import pacman.item.GoldPiece;
+import pacman.item.Item;
+import pacman.item.Pill;
+import pacman.maze.Maze;
+import pacman.maze.MazeData;
+import pacman.maze.MonsterSpawn;
 import pacman.monsters.Monster;
+import pacman.monsters.MonsterFactory;
+import pacman.monsters.MonsterType;
 import pacman.utility.GameCallback;
 
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 
+/**
+ * Coordinates the main gameplay subsystems.
+ * Maze is responsible for map data, Monster/MonsterFactory for monster
+ * behaviour/creation, and Item for item behaviour.
+ * GameController coordinates interactions between those subsystems.
+ */
 public class GameController {
-    private int nbHorzCells = 20;
-    private int nbVertCells = 11;
-    protected PacManGameGrid grid;
-    private ArrayList<Location> pillAndItemLocations = new ArrayList<Location>();
-    private ArrayList<Actor> iceCubes = new ArrayList<Actor>();
-    private ArrayList<Actor> goldPieces = new ArrayList<Actor>();
+    private final Properties properties;
+    private final GameCallback gameCallback;
+
+    private final MazeData mazeData;
+    private final Maze maze;
+
+    private final MonsterFactory monsterFactory = new MonsterFactory();
+
+    private final List<Monster> monsters = new ArrayList<>();
+    private final List<ActorLocation> monstersLocation = new ArrayList<>();
+
+    /*
+     * Gold and ice are still drawn as JGameGrid actors by Game. Keeping
+     * these references allows the visual actor to be hidden when collected.
+     * The authoritative item state, however, is stored in Maze/Cell.
+     */
+    private final List<Actor> iceCubes = new ArrayList<>();
+    private final List<Actor> goldPieces = new ArrayList<>();
+
+    /*
+     * Used by PacActor's automatic navigation. This list is kept in sync
+     * with Maze when an item is collected.
+     */
+    private final ArrayList<Location> pillAndItemLocations = new ArrayList<>();
+
+    private final boolean feature1Active;
+    private final boolean feature2Active;
 
     private boolean hasPacmanBeenHit = false;
     private boolean hasPacmanEatAllPills = false;
 
-    private Properties properties;
-    private int seed = 30006;
     private int currentTick = 0;
-    private ArrayList<Location> propertyPillLocations = new ArrayList<>();
-    private ArrayList<Location> propertyGoldLocations = new ArrayList<>();
+    private final int totalCollectibleCount;
 
-    protected PacActor pacActor;
+    protected final PacActor pacActor;
 
-    private GameCallback gameCallback;
-    private List<Monster> monsters = new ArrayList<>();
-    private List<ActorLocation> monstersLocation = new ArrayList<>();
-
-    public GameController(int nbHorzCells, int nbVertCells, Properties properties, GameCallback gameCallback) {
+    public GameController(MazeData mazeData, Properties properties, GameCallback gameCallback) {
+        if (mazeData == null || mazeData.getMaze() == null) {
+            throw new IllegalArgumentException("MazeData and Maze cannot be null.");
+        }
+        this.mazeData = mazeData;
+        this.maze = mazeData.getMaze();
         this.properties = properties;
-        this.nbHorzCells = nbHorzCells;
-        this.nbVertCells = nbVertCells;
-        this.grid = new PacManGameGrid(nbHorzCells, nbVertCells);
         this.gameCallback = gameCallback;
+        this.feature1Active = Boolean.parseBoolean(
+                properties.getProperty("feature1.active", "false"));
+        this.feature2Active = Boolean.parseBoolean(
+                properties.getProperty("feature2.active", "false"));
+
+        this.pillAndItemLocations.addAll(maze.getPillAndItemLocations());
+        this.totalCollectibleCount = countInitialCollectibles();
 
         pacActor = new PacActor(this);
-
-        //Setup for auto test
         pacActor.setPropertyMoves(properties.getProperty("PacMan.move"));
-        pacActor.setAuto(Boolean.parseBoolean(properties.getProperty("PacMan.isAuto")));
-        loadPillAndItemsLocations();
+        pacActor.setAuto(Boolean.parseBoolean(properties.getProperty("PacMan.isAuto", "false")));
 
-        this.monstersLocation = createMonsters(this, properties);
-        for (ActorLocation monsterLocation: this.monstersLocation) {
-            Actor actor = monsterLocation.getActor();
-            if (actor instanceof Monster) {
-                Monster monster = (Monster) actor;
-                this.monsters.add(monster);
-            }
-        }
-        //Setup Random seeds - "seed" is optional; when absent, PacMan and
-        //every monster fall back to their own unseeded (genuinely random)
-        //Random instance, so gameplay is non-deterministic by default.
-        String seedProperty = properties.getProperty("seed");
-        if (seedProperty != null && !seedProperty.isEmpty()) {
-            seed = Integer.parseInt(seedProperty);
-            pacActor.setSeed(seed);
-            for (Monster monster: monsters) {
-                monster.setSeed(seed);
-            }
-        }
+        createMonsters();
+        configureRandomSeed();
     }
 
     public PacActor getPacActor() {
         return pacActor;
     }
 
+    public Maze getMaze() {
+        return maze;
+    }
+
     /**
-     * Advanced once per simulation frame by Game's GameGrid.act() override -
-     * a single, world-level source of truth for the tick number every log
-     * line (PacMan, monster, effect) is tagged with.
+     * Advanced once per simulation frame by Game.
      */
     public void incrementTick() {
         currentTick++;
@@ -85,54 +104,33 @@ public class GameController {
     }
 
     public void stopMonsters() {
-        for (Monster monster: monsters) {
+        for (Monster monster : monsters) {
             monster.setStopMoving(true);
         }
     }
 
-    public boolean isNormal(Location location) {
-        int a = grid.getCell(location);
-        return a > 0;
-    }
-
     public boolean isPill(Location location) {
-        int a = grid.getCell(location);
-        return a == 1 && propertyPillLocations.size() == 0;
+        return maze.hasPill(location);
     }
 
     public boolean isGold(Location location) {
-        int a = grid.getCell(location);
-        return a == 3 && propertyGoldLocations.size() == 0;
+        return maze.hasGold(location);
     }
 
     public boolean isIce(Location location) {
-        int a = grid.getCell(location);
-        return a == 4;
+        return maze.hasIce(location);
     }
 
     public boolean isWall(Location location) {
-        int a = grid.getCell(location);
-        return a == 0;
+        return maze.isWall(location);
     }
 
     public GameCallback getGameCallback() {
         return gameCallback;
     }
 
-    public ArrayList<Location> getPropertyGoldLocations() {
-        return propertyGoldLocations;
-    }
-
-    public ArrayList<Location> getPropertyPillLocations() {
-        return propertyPillLocations;
-    }
-
     public boolean isHasPacmanBeenHit() {
         return hasPacmanBeenHit;
-    }
-
-    public boolean isHasPacmanEatAllPills() {
-        return hasPacmanEatAllPills;
     }
 
     public boolean hasEndGame() {
@@ -140,165 +138,143 @@ public class GameController {
     }
 
     public void checkEndGame() {
-        int maxPillsAndItems = countPillsAndItems();
-        for (Monster monster: monsters) {
-            hasPacmanBeenHit = hasPacmanBeenHit || monster.getLocation().equals(pacActor.getLocation());
+        for (Monster monster : monsters) {
+            if (monster.getLocation().equals(pacActor.getLocation())) {
+                hasPacmanBeenHit = true;
+                break;
+            }
         }
-        hasPacmanEatAllPills = pacActor.getNbPills() >= maxPillsAndItems;
+        hasPacmanEatAllPills = pacActor.getNbPills() >= totalCollectibleCount;
     }
-
 
     /**
-    * Builds every monster described by the properties file - just a single
-    * Troll on this branch, keyed by "Troll.location". Returns an empty list
-    * (not a Monster) when that location is unset/non-positive, matching
-    * "<= 0" meaning "not placed" everywhere else location properties are
-    * read.
-    */
-    public List<ActorLocation> createMonsters(GameController gameController, Properties properties) {
-        String[] locations = properties.getProperty("Troll.location").split(",");
-        int locationX = Integer.parseInt(locations[0]);
-        int locationY = Integer.parseInt(locations[1]);
-        if (locationX <= 0 || locationY <= 0) {
-            return null;
+     * Feature 2: Gold triggers Fury for all monsters.
+     *
+     * The effect event is logged even if a particular monster is currently
+     * Frozen. Monster.angerMonster() itself decides that Frozen monsters do
+     * not become Furious.
+     */
+    public void applyGoldEffect(Location location) {
+        if (!feature2Active) {
+            return;
         }
 
-        List<ActorLocation> actorLocations = new ArrayList<>();
-        ActorLocation actorLocation = new ActorLocation(new Monster(this, properties), 
-            new Location(locationX, locationY), Location.NORTH);
-
-        if (actorLocation != null) {
-            actorLocations.add(actorLocation);
+        gameCallback.effectTriggered(currentTick, "Fury", "gold", location);
+        for (Monster monster : monsters) {
+            monster.angerMonster();
         }
-        return actorLocations;
     }
 
-    private int countPillsAndItems() {
-        int pillsAndItemsCount = 0;
-        for (int y = 0; y < nbVertCells; y++)
-        {
-            for (int x = 0; x < nbHorzCells; x++)
-            {
-                Location location = new Location(x, y);
-                int a = grid.getCell(location);
-                if (a == 1 && propertyPillLocations.size() == 0) { // Pill
-                    pillsAndItemsCount++;
-                } else if (a == 3 && propertyGoldLocations.size() == 0) { // Gold
-                    pillsAndItemsCount++;
+    /**
+     * Feature 2: Ice triggers Freeze for all monsters.
+     */
+    public void applyIceEffect(Location location) {
+        if (!feature2Active) {
+            return;
+        }
+        gameCallback.effectTriggered(currentTick, "Freeze", "ice", location);
+        for (Monster monster : monsters) {
+            monster.freezeMonster();
+        }
+    }
+
+    /**
+     * Creates monsters from MazeData rather than parsing spawn properties in
+     * the controller. This supports both the legacy property-based map and
+     * Feature 3 map markers through one path.
+     */
+    private void createMonsters() {
+        for (MonsterSpawn spawn : mazeData.getMonsterSpawns()) {
+            /*
+             * Feature 1 introduces Orion and Wizard. Troll remains available
+             * regardless of the Feature 1 flag.
+             */
+            if (!feature1Active && spawn.getType() != MonsterType.Troll) {
+                continue;
+            }
+            Monster monster = monsterFactory.createMonster(spawn.getType(), spawn.getId(), this,
+                    properties, maze.getOriginalGoldLocations());
+            monsters.add(monster);
+            monstersLocation.add(new ActorLocation(monster, spawn.getLocation(), Location.NORTH));
+        }
+    }
+
+    private void configureRandomSeed() {
+        String seedProperty = properties.getProperty("seed");
+        if (seedProperty == null || seedProperty.trim().isEmpty()) {
+            return;
+        }
+        int seed = Integer.parseInt(seedProperty.trim());
+        pacActor.setSeed(seed);
+        for (Monster monster : monsters) {
+            monster.setSeed(seed);
+        }
+    }
+
+    private int countInitialCollectibles() {
+        int count = 0;
+        for (int y = 0; y < maze.getHeight(); y++) {
+            for (int x = 0; x < maze.getWidth(); x++) {
+                Item item = maze.getItemAt(new Location(x, y));
+                if (item instanceof Pill
+                        || item instanceof GoldPiece) {
+                    count++;
                 }
             }
         }
-        if (propertyPillLocations.size() != 0) {
-            pillsAndItemsCount += propertyPillLocations.size();
-        }
-
-        if (propertyGoldLocations.size() != 0) {
-            pillsAndItemsCount += propertyGoldLocations.size();
-        }
-
-        return pillsAndItemsCount;
+        return count;
     }
 
     public ArrayList<Location> getPillAndItemLocations() {
         return pillAndItemLocations;
     }
 
-
-    private void loadPillAndItemsLocations() {
-        String pillsLocationString = properties.getProperty("Pills.location");
-        if (pillsLocationString != null) {
-            String[] singlePillLocationStrings = pillsLocationString.split(";");
-            for (String singlePillLocationString: singlePillLocationStrings) {
-                String[] locationStrings = singlePillLocationString.split(",");
-                propertyPillLocations.add(new Location(Integer.parseInt(locationStrings[0]), Integer.parseInt(locationStrings[1])));
-            }
-        }
-
-        String goldLocationString = properties.getProperty("Gold.location");
-        if (goldLocationString != null) {
-            String[] singleGoldLocationStrings = goldLocationString.split(";");
-            for (String singleGoldLocationString: singleGoldLocationStrings) {
-                String[] locationStrings = singleGoldLocationString.split(",");
-                propertyGoldLocations.add(new Location(Integer.parseInt(locationStrings[0]), Integer.parseInt(locationStrings[1])));
-            }
-        }
-    }
-
-    public void setupPillAndItemsLocations() {
-        for (int y = 0; y < nbVertCells; y++)
-        {
-            for (int x = 0; x < nbHorzCells; x++)
-            {
-                Location location = new Location(x, y);
-                int a = grid.getCell(location);
-                if (a == 1 && propertyPillLocations.size() == 0) {
-                    pillAndItemLocations.add(location);
-                }
-                if (a == 3 &&  propertyGoldLocations.size() == 0) {
-                    pillAndItemLocations.add(location);
-                }
-                if (a == 4) {
-                    pillAndItemLocations.add(location);
-                }
-            }
-        }
-
-
-        if (propertyPillLocations.size() > 0) {
-            for (Location location : propertyPillLocations) {
-                pillAndItemLocations.add(location);
-            }
-        }
-        if (propertyGoldLocations.size() > 0) {
-            for (Location location : propertyGoldLocations) {
-                pillAndItemLocations.add(location);
-            }
-        }
-    }
-
-
     public List<ActorLocation> getActorLocations() {
-        String[] pacManLocations = this.properties.getProperty("PacMan.location").split(",");
-        int pacManX = Integer.parseInt(pacManLocations[0]);
-        int pacManY = Integer.parseInt(pacManLocations[1]);
-
+        Location pacManStart = mazeData.getPacManStart();
+        if (pacManStart == null) {
+            throw new IllegalArgumentException("PacMan start location is missing from the selected map configuration.");
+        }
         List<ActorLocation> actorLocations = new ArrayList<>();
-        actorLocations.add(new ActorLocation(pacActor, new Location(pacManX, pacManY), Location.EAST));
+        actorLocations.add(new ActorLocation(pacActor, pacManStart, Location.EAST));
         actorLocations.addAll(monstersLocation);
         return actorLocations;
     }
 
-    public void removeItem(String type, Location location){
-        if(type.equals("gold")){
-            for (Actor item : this.goldPieces){
-                if (location.getX() == item.getLocation().getX() && location.getY() == item.getLocation().getY()) {
-                    item.hide();
-                }
-            }
-        }else if(type.equals("ice")){
-            for (Actor item : this.iceCubes){
-                if (location.getX() == item.getLocation().getX() && location.getY() == item.getLocation().getY()) {
-                    item.hide();
-                }
+    /**
+     * Removes the authoritative item from Maze and hides any separate visual
+     * actor used for gold/ice rendering.
+     */
+    public void removeItem(String type, Location location) {
+        maze.removeItem(location);
+        pillAndItemLocations.remove(location);
+        if ("gold".equals(type)) {
+            hideVisualActorAt(goldPieces, location);
+        } else if ("ice".equals(type)) {
+            hideVisualActorAt(iceCubes, location);
+        }
+    }
+
+    private void hideVisualActorAt(List<Actor> actors, Location location) {
+        for (Actor actor : actors) {
+            if (actor.getLocation() != null && actor.getLocation().equals(location)) {
+                actor.hide();
             }
         }
     }
 
-    public ArrayList<Actor> getGoldPieces() {
-        return goldPieces;
-    }
     public void putGold(Actor gold) {
-        this.goldPieces.add(gold);
+        goldPieces.add(gold);
     }
 
     public void putIce(Actor ice) {
-        this.iceCubes.add(ice);
+        iceCubes.add(ice);
     }
 
-    public int getNumHorzCells(){
-        return this.nbHorzCells;
+    public int getNumHorzCells() {
+        return maze.getWidth();
     }
-    public int getNumVertCells(){
-        return this.nbVertCells;
+
+    public int getNumVertCells() {
+        return maze.getHeight();
     }
 }

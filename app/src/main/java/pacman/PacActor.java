@@ -2,7 +2,10 @@
 // Used for PacMan
 package pacman;
 
-import ch.aplu.jgamegrid.*;
+import ch.aplu.jgamegrid.Actor;
+import ch.aplu.jgamegrid.Location;
+import pacman.item.Item;
+
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,21 +17,20 @@ public class PacActor extends Actor {
   private int idSprite = 0;
   private int nbPills = 0;
   private int score = 0;
-  private ArrayList<Location> visitedList = new ArrayList<Location>();
+  private final ArrayList<Location> visitedList = new ArrayList<>();
   private List<String> propertyMoves = new ArrayList<>();
   private int propertyMoveIndex = 0;
-  private GameController gameController;
+  private final GameController gameController;
   private final int listLength = 10;
-  private int seed;
-  private Random randomiser = new Random();
-  private PacmanController pacmanController = new PacmanController(this);
+  private final Random randomiser = new Random();
+  private final PacmanController pacmanController = new PacmanController(this);
+
+  private boolean isAuto = false;
 
   public PacActor(GameController gameController) {
     super(true, "sprites/pacpix.gif", nbSprites);  // Rotatable
     this.gameController = gameController;
   }
-
-  private boolean isAuto = false;
 
   public void setAuto(boolean auto) {
     isAuto = auto;
@@ -39,12 +41,11 @@ public class PacActor extends Actor {
   }
 
   public void setSeed(int seed) {
-    this.seed = seed;
     randomiser.setSeed(seed);
   }
 
   public void setPropertyMoves(String propertyMoveString) {
-    if (propertyMoveString != null) {
+    if (propertyMoveString != null && !propertyMoveString.trim().isEmpty()) {
       this.propertyMoves = Arrays.asList(propertyMoveString.split(","));
     }
   }
@@ -53,24 +54,32 @@ public class PacActor extends Actor {
     return isAuto;
   }
 
+  @Override
   public void act() {
     show(idSprite);
     idSprite++;
-    if (idSprite == nbSprites)
+    if (idSprite == nbSprites) {
       idSprite = 0;
+    }
 
     if (isAuto) {
       moveInAutoMode();
     }
-    this.gameController.getGameCallback().pacManLocationChanged(gameController.getCurrentTick(), getLocation(), score, nbPills);
+
+    gameController.getGameCallback().pacManLocationChanged(
+            gameController.getCurrentTick(),
+            getLocation(),
+            score,
+            nbPills);
   }
 
   private Location closestPillLocation() {
-    int currentDistance = 1000;
+    int currentDistance = Integer.MAX_VALUE;
     Location currentLocation = null;
-    List<Location> pillAndItemLocations = gameController.getPillAndItemLocations();
-    for (Location location : pillAndItemLocations) {
+
+    for (Location location : gameController.getPillAndItemLocations()) {
       int distanceToPill = location.getDistanceTo(getLocation());
+
       if (distanceToPill < currentDistance) {
         currentLocation = location;
         currentDistance = distanceToPill;
@@ -81,22 +90,31 @@ public class PacActor extends Actor {
   }
 
   private void followPropertyMoves() {
-    String currentMove = propertyMoves.get(propertyMoveIndex);
+    String currentMove = propertyMoves.get(propertyMoveIndex).trim();
+
     switch (currentMove) {
       case "R":
         turn(90);
         break;
+
       case "L":
         turn(-90);
         break;
+
       case "M":
         Location next = getNextMoveLocation();
+
         if (canMove(next)) {
           setLocation(next);
           eatPill(next);
         }
         break;
+
+      default:
+        // "S" (and unknown instructions) deliberately means stay still.
+        break;
     }
+
     propertyMoveIndex++;
   }
 
@@ -105,68 +123,85 @@ public class PacActor extends Actor {
       followPropertyMoves();
       return;
     }
+
     Location closestPill = closestPillLocation();
+
+    // No item remains. The game loop will finish the run shortly.
+    if (closestPill == null) {
+      return;
+    }
+
     double oldDirection = getDirection();
 
     Location.CompassDirection compassDir =
             getLocation().get4CompassDirectionTo(closestPill);
     Location next = getLocation().getNeighbourLocation(compassDir);
     setDirection(compassDir);
+
     if (!isVisited(next) && canMove(next)) {
       setLocation(next);
     } else {
-      // normal movement
       int sign = randomiser.nextDouble() < 0.5 ? 1 : -1;
+
       setDirection(oldDirection);
-      turn(sign * 90);  // Try to turn left/right
+      turn(sign * 90);  // Try left/right
       next = getNextMoveLocation();
+
       if (canMove(next)) {
         setLocation(next);
       } else {
         setDirection(oldDirection);
         next = getNextMoveLocation();
-        if (canMove(next)) // Try to move forward
-        {
+
+        if (canMove(next)) { // Try forward
           setLocation(next);
         } else {
           setDirection(oldDirection);
-          turn(-sign * 90);  // Try to turn right/left
+          turn(-sign * 90);  // Try the other side
           next = getNextMoveLocation();
+
           if (canMove(next)) {
             setLocation(next);
           } else {
             setDirection(oldDirection);
-            turn(180);  // Turn backward
+            turn(180);  // Try backward
             next = getNextMoveLocation();
-            setLocation(next);
+
+            if (canMove(next)) {
+              setLocation(next);
+            } else {
+              next = getLocation();
+            }
           }
         }
       }
     }
+
     eatPill(next);
     addVisitedList(next);
   }
 
   private void addVisitedList(Location location) {
+    if (location == null) {
+      return;
+    }
+
     visitedList.add(location);
-    if (visitedList.size() == listLength)
+
+    if (visitedList.size() > listLength) {
       visitedList.remove(0);
+    }
   }
 
   private boolean isVisited(Location location) {
-    for (Location loc : visitedList)
-      if (loc.equals(location))
-        return true;
-    return false;
+    return visitedList.contains(location);
   }
 
+  /**
+   * Movement rules now come from Maze instead of background pixel colours.
+   */
   public boolean canMove(Location location) {
-    Color c = getBackground().getColor(location);
-    if (c.equals(Color.gray) || location.getX() >= gameController.getNumHorzCells()
-            || location.getX() < 0 || location.getY() >= gameController.getNumVertCells() || location.getY() < 0)
-      return false;
-    else
-      return true;
+    return location != null && !gameController.getMaze().isWall(location);
   }
 
   public int getNbPills() {
@@ -177,23 +212,39 @@ public class PacActor extends Actor {
     return score;
   }
 
+  /**
+   * Collects whatever item the Maze says is at the supplied location.
+   * The method name is retained for compatibility with the original code.
+   */
   public void eatPill(Location location) {
-    Color c = getBackground().getColor(location);
-    if (c.equals(Color.white)) {
-      nbPills++;
-      score++;
-      getBackground().fillCell(location, Color.lightGray);
-      gameController.getGameCallback().pacManEatPillsAndItems(gameController.getCurrentTick(), location, "pills");
-    } else if (c.equals(Color.yellow)) {
-      nbPills++;
-      score += 5;
-      getBackground().fillCell(location, Color.lightGray);
-      gameController.getGameCallback().pacManEatPillsAndItems(gameController.getCurrentTick(), location, "gold");
-      gameController.removeItem("gold", location);
-    } else if (c.equals(Color.blue)) {
-      getBackground().fillCell(location, Color.lightGray);
-      gameController.getGameCallback().pacManEatPillsAndItems(gameController.getCurrentTick(), location, "ice");
-      gameController.removeItem("ice", location);
+    Item item = gameController.getMaze().getItemAt(location);
+
+    if (item == null) {
+      return;
     }
+
+    /*
+     * Preserve the original event ordering: log the pickup first, then
+     * apply the item's special effect (which may add an [Effect] log line).
+     */
+    gameController.getGameCallback().pacManEatPillsAndItems(
+            gameController.getCurrentTick(),
+            location,
+            item.getLogName());
+
+    if (!item.collect(gameController, location)) {
+      return;
+    }
+
+    score += item.getScoreValue();
+
+    if (item.countsTowardsGoal()) {
+      nbPills++;
+    }
+
+    // Clear the pill/gold/ice circle from the background.
+    getBackground().fillCell(location, Color.lightGray);
+
+    gameController.removeItem(item.getLogName(), location);
   }
 }

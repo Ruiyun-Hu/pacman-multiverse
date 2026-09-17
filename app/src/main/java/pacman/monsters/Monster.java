@@ -4,7 +4,6 @@ import ch.aplu.jgamegrid.Actor;
 import ch.aplu.jgamegrid.Location;
 import pacman.GameController;
 
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -277,13 +276,15 @@ public abstract class Monster extends Actor {
   }
 
   /**
-   * Furious movement:
+   * Default Furious movement for monsters that cannot pass through walls.
    *
    * 2 cells if both are free
    * 1 cell if only the first is free
    * 0 cells if the first is blocked
+   *
+   * Wizard overrides this to preserve its wall-phasing ability.
    */
-  private void moveTwoCellsIfPossible() {
+  protected void moveTwoCellsIfPossible() {
 
     Location start = getLocation();
 
@@ -488,22 +489,7 @@ public abstract class Monster extends Actor {
    * General collision/movement check shared by all monsters.
    */
   protected boolean canMove(Location location) {
-
-    if (location == null
-            || location.getX() < 0
-            || location.getX()
-            >= gameController.getNumHorzCells()
-            || location.getY() < 0
-            || location.getY()
-            >= gameController.getNumVertCells()) {
-
-      return false;
-    }
-
-    Color color =
-            getBackground()
-                    .getColor(location);
-
-    return !color.equals(Color.gray);
+    return location != null
+            && !gameController.getMaze().isWall(location);
   }
 }
