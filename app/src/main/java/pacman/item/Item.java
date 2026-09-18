@@ -25,9 +25,7 @@ public abstract class Item extends Actor {
     }
 
 
-    public final boolean collect(
-            GameController gameController,
-            Location location) {
+    public final boolean collect(GameController gameController, Location location) {
         if (collected) {
             return false;
         }
