@@ -25,10 +25,5 @@ public class Pill extends Item {
     }
 
     @Override
-    protected void applyEffect(
-            GameController gameController,
-            Location location) {
-
-        // Pill has no special monster effect.
-    }
+    protected void applyEffect(GameController gameController, Location location) {}
 }

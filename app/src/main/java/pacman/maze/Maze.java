@@ -11,7 +11,6 @@ import java.util.Collections;
 import java.util.List;
 
 public class Maze {
-
     private final int width;
     private final int height;
     private final Cell[][] cells;
@@ -26,7 +25,6 @@ public class Maze {
         if (cells == null || cells.length == 0 || cells[0].length == 0) {
             throw new IllegalArgumentException("Maze cells cannot be empty.");
         }
-
         this.height = cells.length;
         this.width = cells[0].length;
         this.cells = cells;
@@ -45,11 +43,7 @@ public class Maze {
         if (location == null) {
             return false;
         }
-
-        return location.x >= 0
-                && location.x < width
-                && location.y >= 0
-                && location.y < height;
+        return location.x >= 0 && location.x < width && location.y >= 0 && location.y < height;
     }
 
     public Cell getCell(Location location) {

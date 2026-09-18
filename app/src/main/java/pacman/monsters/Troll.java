@@ -7,16 +7,8 @@ import java.util.List;
 
 public class Troll extends Monster {
 
-    public Troll(
-            GameController gameController,
-            int id,
-            List<String> scriptedMoves) {
-
-        super(
-                gameController,
-                MonsterType.Troll,
-                id,
-                scriptedMoves);
+    public Troll(GameController gameController, int id, List<String> scriptedMoves) {
+        super(gameController, MonsterType.Troll, id, scriptedMoves);
     }
 
     @Override

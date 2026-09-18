@@ -7,21 +7,14 @@ import java.util.Collections;
 import java.util.List;
 
 public class MazeData {
-
     private final Maze maze;
     private final Location pacManStart;
     private final List<MonsterSpawn> monsterSpawns;
 
-    public MazeData(
-            Maze maze,
-            Location pacManStart,
-            List<MonsterSpawn> monsterSpawns) {
-
+    public MazeData(Maze maze, Location pacManStart, List<MonsterSpawn> monsterSpawns) {
         this.maze = maze;
         this.pacManStart = pacManStart;
-
-        this.monsterSpawns =
-                new ArrayList<>(monsterSpawns);
+        this.monsterSpawns = new ArrayList<>(monsterSpawns);
     }
 
     public Maze getMaze() {

@@ -33,18 +33,11 @@ public abstract class Monster extends Actor {
   private MonsterState state = MonsterState.NORMAL;
   private int stateTicksRemaining = 0;
 
-  protected Monster(
-          GameController gameController,
-          MonsterType type,
-          int id,
-          List<String> scriptedMoves) {
-
+  protected Monster(GameController gameController, MonsterType type, int id, List<String> scriptedMoves) {
     super("sprites/" + type.getImageName());
-
     this.gameController = gameController;
     this.type = type;
     this.id = id;
-
     setScriptedMoves(scriptedMoves);
   }
 
@@ -78,33 +71,24 @@ public abstract class Monster extends Actor {
     } else {
       this.scriptedMoves = new ArrayList<>(scriptedMoves);
     }
-
     this.scriptedMoveIndex = 0;
   }
 
-  /**
-   * Gold effect.
-   *
-   * Frozen monsters must not become furious.
-   */
+
   public void angerMonster() {
     if (state == MonsterState.FROZEN) {
       return;
     }
-
     state = MonsterState.FURIOUS;
     stateTicksRemaining = FURIOUS_TICKS;
   }
 
   /**
-   * Ice effect.
-   *
    * Freeze overrides the current state, including Furious.
    */
   public void freezeMonster() {
     state = MonsterState.FROZEN;
     stateTicksRemaining = FROZEN_TICKS;
-
     onFreezeStarted();
   }
 
@@ -128,12 +112,9 @@ public abstract class Monster extends Actor {
      */
     if (state == MonsterState.FROZEN) {
       consumeScriptedMove();
-
       onFrozenTick();
-
       finishStateTick();
       updateMirror();
-
       return;
     }
 
@@ -144,21 +125,17 @@ public abstract class Monster extends Actor {
     } else {
       moveUsingBehaviour();
     }
-
     finishStateTick();
     updateMirror();
   }
 
   /**
-   * Main polymorphic extension point.
-   *
-   * Troll, Orion and Wizard decide their own ordinary movement here.
+   * Troll, Orion and Wizard decide their own ordinary movement.
    */
   protected abstract Location determineNextLocation();
 
   /**
    * Default monsters cannot move through walls.
-   *
    * Wizard overrides this.
    */
   protected Location tryWallPhase(Location blockedLocation) {
@@ -167,22 +144,16 @@ public abstract class Monster extends Actor {
 
   /**
    * Hook called whenever a new freeze starts.
-   *
    * Wizard uses it to reset its frozen-movement toggle.
    */
-  protected void onFreezeStarted() {
-    // Default: nothing.
-  }
+  protected void onFreezeStarted() {}
 
   /**
    * Called once during every frozen tick.
-   *
    * Troll and Orion stay still.
    * Wizard overrides this behaviour.
    */
-  protected void onFrozenTick() {
-    // Default: frozen monsters do not move.
-  }
+  protected void onFrozenTick() {}
 
   /**
    * Allows a subclass such as Wizard to reuse normal behaviour
@@ -196,24 +167,10 @@ public abstract class Monster extends Actor {
   private void moveUsingBehaviour() {
 
     if (state == MonsterState.FURIOUS) {
-
-      /*
-       * Let the subclass choose a direction first.
-       *
-       * We then move 0/1/2 ordinary cells in that direction.
-       */
       determineNextLocation();
-
       moveTwoCellsIfPossible();
-
-      /*
-       * A furious monster records the attempted movement even when
-       * a wall causes a zero-cell move.
-       */
       logCurrentLocation();
-
     } else {
-
       Location next = determineNextLocation();
       moveToIfChanged(next);
     }
@@ -222,87 +179,46 @@ public abstract class Monster extends Actor {
   private void applyScriptedMove(String currentMove) {
 
     switch (currentMove.trim()) {
-
       case "R":
         turn(90);
         break;
-
       case "L":
         turn(-90);
         break;
-
       case "M":
-
         if (state == MonsterState.FURIOUS) {
-
           moveTwoCellsIfPossible();
-
-          /*
-           * Log even if the monster was blocked and remained
-           * in the same cell.
-           */
           logCurrentLocation();
-
         } else {
-
           Location next = getNextMoveLocation();
-
           if (canMove(next)) {
-
             moveToIfChanged(next);
-
           } else {
-
-            /*
-             * Troll / Orion -> null
-             * Wizard -> potentially the cell after the wall
-             */
-            Location phasedLocation =
-                    tryWallPhase(next);
-
+            Location phasedLocation = tryWallPhase(next);
             moveToIfChanged(phasedLocation);
           }
         }
-
         break;
-
       default:
-        /*
-         * "S", or any unknown instruction:
-         * remain still for this tick.
-         */
         break;
     }
   }
 
   /**
    * Default Furious movement for monsters that cannot pass through walls.
-   *
-   * 2 cells if both are free
-   * 1 cell if only the first is free
-   * 0 cells if the first is blocked
-   *
    * Wizard overrides this to preserve its wall-phasing ability.
    */
   protected void moveTwoCellsIfPossible() {
-
     Location start = getLocation();
-
     Location first = getNextMoveLocation();
-
     if (!canMove(first)) {
       return;
     }
-
     Location destination = first;
-
-    Location second =
-            first.getNeighbourLocation(getDirection());
-
+    Location second = first.getNeighbourLocation(getDirection());
     if (canMove(second)) {
       destination = second;
     }
-
     if (!destination.equals(start)) {
       setLocation(destination);
       addVisitedList(destination);
@@ -310,179 +226,102 @@ public abstract class Monster extends Actor {
   }
 
   private void moveToIfChanged(Location next) {
-
     if (next == null) {
       return;
     }
-
     if (next.equals(getLocation())) {
       return;
     }
-
     setLocation(next);
-
     addVisitedList(next);
-
     logCurrentLocation();
   }
 
   protected final void logCurrentLocation() {
-
-    gameController
-            .getGameCallback()
-            .monsterLocationChanged(
-                    gameController.getCurrentTick(),
-                    this);
+    gameController.getGameCallback().monsterLocationChanged(gameController.getCurrentTick(), this);
   }
 
   /**
    * Returns the next scripted instruction.
-   *
-   * null means the script has finished.
    */
   private String consumeScriptedMove() {
-
     if (scriptedMoveIndex >= scriptedMoves.size()) {
       return null;
     }
-
     return scriptedMoves.get(scriptedMoveIndex++);
   }
 
-  /**
-   * Counts down Furious/Frozen state duration.
-   */
-  private void finishStateTick() {
 
+  private void finishStateTick() {
     if (state == MonsterState.NORMAL) {
       return;
     }
-
     stateTicksRemaining--;
-
     if (stateTicksRemaining <= 0) {
-
       state = MonsterState.NORMAL;
       stateTicksRemaining = 0;
     }
   }
 
   private void updateMirror() {
-
-    if (getDirection() > 150
-            && getDirection() < 210) {
-
+    if (getDirection() > 150 && getDirection() < 210) {
       setHorzMirror(false);
-
     } else {
-
       setHorzMirror(true);
     }
   }
 
   /**
    * Shared random movement algorithm.
-   *
-   * Troll uses this directly.
-   * Wizard uses it with wall phasing.
-   * Orion can use it as a fallback if necessary.
    */
   protected Location getNextRandomLocation() {
-
     double oldDirection = getDirection();
+    int sign = randomiser.nextDouble() < 0.5 ? 1 : -1;
 
-    int sign =
-            randomiser.nextDouble() < 0.5
-                    ? 1
-                    : -1;
-
-    /*
-     * Try left/right.
-     */
     setDirection(oldDirection);
     turn(sign * 90);
-
-    Location next =
-            resolveNormalDestination(
-                    getNextMoveLocation());
-
+    Location next = resolveNormalDestination(getNextMoveLocation());
     if (next != null) {
       return next;
     }
 
-    /*
-     * Try forward.
-     */
     setDirection(oldDirection);
-
-    next =
-            resolveNormalDestination(
-                    getNextMoveLocation());
-
+    next = resolveNormalDestination(getNextMoveLocation());
     if (next != null) {
       return next;
     }
 
-    /*
-     * Try the other side.
-     */
     setDirection(oldDirection);
     turn(-sign * 90);
-
-    next =
-            resolveNormalDestination(
-                    getNextMoveLocation());
-
+    next = resolveNormalDestination(getNextMoveLocation());
     if (next != null) {
       return next;
     }
 
-    /*
-     * Try backwards.
-     */
     setDirection(oldDirection);
     turn(180);
-
-    next =
-            resolveNormalDestination(
-                    getNextMoveLocation());
-
+    next = resolveNormalDestination(getNextMoveLocation());
     if (next != null) {
       return next;
     }
 
-    /*
-     * Completely trapped.
-     */
     setDirection(oldDirection);
 
     return getLocation();
   }
 
-  private Location resolveNormalDestination(
-          Location candidate) {
-
+  private Location resolveNormalDestination(Location candidate) {
     if (canMove(candidate)) {
       return candidate;
     }
-
     return tryWallPhase(candidate);
   }
 
-  protected void addVisitedList(
-          Location location) {
-
+  protected void addVisitedList(Location location) {
     visitedList.add(location);
-
     if (visitedList.size() > listLength) {
       visitedList.remove(0);
     }
-  }
-
-  protected boolean isVisited(
-          Location location) {
-
-    return visitedList.contains(location);
   }
 
   /**

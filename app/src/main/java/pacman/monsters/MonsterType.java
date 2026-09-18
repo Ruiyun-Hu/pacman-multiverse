@@ -2,8 +2,8 @@ package pacman.monsters;
 
 public enum MonsterType {
     Troll("m_troll.gif"),
-    Orion("ghost_0.gif"),
-    Wizard("ghost_1.gif");
+    Orion("m_orion.gif"),
+    Wizard("m_wizard.gif");
 
     private final String imageName;
 

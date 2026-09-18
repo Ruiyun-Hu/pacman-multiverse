@@ -34,28 +34,12 @@ public abstract class Item extends Actor {
         return true;
     }
 
-
-
     public abstract int getScoreValue();
 
-    /**
-     * Whether this item counts towards the number of
-     * pills/items PacMan must collect to finish the game.
-     */
     public abstract boolean countsTowardsGoal();
 
-    /**
-     * Name used by GameCallback.
-     */
     public abstract String getLogName();
 
-    /**
-     * Special gameplay effect.
-     *
-     * Pill has no special effect.
-     * GoldPiece triggers Fury.
-     * IceCube triggers Freeze.
-     */
     protected abstract void applyEffect(
             GameController gameController,
             Location location);

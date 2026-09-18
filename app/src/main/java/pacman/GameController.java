@@ -44,8 +44,7 @@ public class GameController {
     private final List<Actor> goldPieces = new ArrayList<>();
 
     /*
-     * Used by PacActor's automatic navigation. This list is kept in sync
-     * with Maze when an item is collected.
+     * Used by PacActor's automatic navigation.
      */
     private final ArrayList<Location> pillAndItemLocations = new ArrayList<>();
 
@@ -68,10 +67,8 @@ public class GameController {
         this.maze = mazeData.getMaze();
         this.properties = properties;
         this.gameCallback = gameCallback;
-        this.feature1Active = Boolean.parseBoolean(
-                properties.getProperty("feature1.active", "false"));
-        this.feature2Active = Boolean.parseBoolean(
-                properties.getProperty("feature2.active", "false"));
+        this.feature1Active = Boolean.parseBoolean(properties.getProperty("feature1.active", "false"));
+        this.feature2Active = Boolean.parseBoolean(properties.getProperty("feature2.active", "false"));
 
         this.pillAndItemLocations.addAll(maze.getPillAndItemLocations());
         this.totalCollectibleCount = countInitialCollectibles();
@@ -92,9 +89,6 @@ public class GameController {
         return maze;
     }
 
-    /**
-     * Advanced once per simulation frame by Game.
-     */
     public void incrementTick() {
         currentTick++;
     }
@@ -149,16 +143,11 @@ public class GameController {
 
     /**
      * Feature 2: Gold triggers Fury for all monsters.
-     *
-     * The effect event is logged even if a particular monster is currently
-     * Frozen. Monster.angerMonster() itself decides that Frozen monsters do
-     * not become Furious.
      */
     public void applyGoldEffect(Location location) {
         if (!feature2Active) {
             return;
         }
-
         gameCallback.effectTriggered(currentTick, "Fury", "gold", location);
         for (Monster monster : monsters) {
             monster.angerMonster();
@@ -180,15 +169,10 @@ public class GameController {
 
     /**
      * Creates monsters from MazeData rather than parsing spawn properties in
-     * the controller. This supports both the legacy property-based map and
-     * Feature 3 map markers through one path.
+     * the controller.
      */
     private void createMonsters() {
         for (MonsterSpawn spawn : mazeData.getMonsterSpawns()) {
-            /*
-             * Feature 1 introduces Orion and Wizard. Troll remains available
-             * regardless of the Feature 1 flag.
-             */
             if (!feature1Active && spawn.getType() != MonsterType.Troll) {
                 continue;
             }
@@ -216,8 +200,7 @@ public class GameController {
         for (int y = 0; y < maze.getHeight(); y++) {
             for (int x = 0; x < maze.getWidth(); x++) {
                 Item item = maze.getItemAt(new Location(x, y));
-                if (item instanceof Pill
-                        || item instanceof GoldPiece) {
+                if (item instanceof Pill || item instanceof GoldPiece) {
                     count++;
                 }
             }

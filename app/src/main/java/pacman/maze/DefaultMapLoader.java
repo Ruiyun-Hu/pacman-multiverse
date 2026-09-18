@@ -28,19 +28,14 @@ public class DefaultMapLoader implements MapLoader {
     @Override
     public MazeData load(Properties properties) {
         Cell[][] cells = parseDefaultMaze();
-        String goldProperty =
-                properties.getProperty("Gold.location", "").trim();
+        String goldProperty = properties.getProperty("Gold.location", "").trim();
         if (!goldProperty.isEmpty()) {
             removeAllGold(cells);
-            for (Location goldLocation :
-                    parseLocationList(goldProperty)) {
+            for (Location goldLocation : parseLocationList(goldProperty)) {
                 validateLocation(goldLocation, cells);
-                Cell cell =
-                        cells[goldLocation.y][goldLocation.x];
+                Cell cell = cells[goldLocation.y][goldLocation.x];
                 if (cell.isWall()) {
-                    throw new IllegalArgumentException(
-                            "Gold cannot be placed inside a wall: "
-                                    + goldLocation);
+                    throw new IllegalArgumentException("Gold cannot be placed inside a wall: " + goldLocation);
                 }
                 cell.setItem(new GoldPiece());
             }
@@ -50,11 +45,9 @@ public class DefaultMapLoader implements MapLoader {
 
         if (!pillProperty.isEmpty()) {
             removeAllPills(cells);
-            for (Location pillLocation :
-                    parseLocationList(pillProperty)) {
+            for (Location pillLocation : parseLocationList(pillProperty)) {
                 validateLocation(pillLocation, cells);
-                Cell cell =
-                        cells[pillLocation.y][pillLocation.x];
+                Cell cell = cells[pillLocation.y][pillLocation.x];
                 if (!cell.isWall()) {
                     cell.setItem(new Pill());
                 }
@@ -66,7 +59,6 @@ public class DefaultMapLoader implements MapLoader {
         List<MonsterSpawn> monsterSpawns = new ArrayList<>();
 
         addLegacyMonster(monsterSpawns, properties, "Troll.location", MonsterType.Troll);
-
 
         addLegacyMonster(monsterSpawns, properties, "Orion.location", MonsterType.Orion);
 
@@ -80,12 +72,10 @@ public class DefaultMapLoader implements MapLoader {
     private Cell[][] parseDefaultMaze() {
         int height = DEFAULT_MAZE.length;
         int width = DEFAULT_MAZE[0].length();
-        Cell[][] cells =
-                new Cell[height][width];
+        Cell[][] cells = new Cell[height][width];
         for (int row = 0; row < height; row++) {
             if (DEFAULT_MAZE[row].length() != width) {
-                throw new IllegalStateException(
-                        "Default maze must be rectangular.");
+                throw new IllegalStateException("Default maze must be rectangular.");
             }
             for (int column = 0; column < width; column++) {
                 char symbol = DEFAULT_MAZE[row].charAt(column);
