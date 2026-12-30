@@ -1,6 +1,6 @@
 # PacMan in the Multiverse
 
-A Java 21 maze game built with JGameGrid for SWEN30006 at the University of Melbourne. Collect every pill and gold piece before a monster catches you. Use the arrow keys to move.
+A Java 21 maze game built with JGameGrid. Collect every pill and gold piece before a monster catches you. Use the arrow keys to move.
 
 The same game engine runs a fixed maze and a configurable multiverse mode. In the latter, gold is worth five points but makes monsters furious for five ticks. Ice freezes them for three ticks. A frozen Wizard can still move on alternating ticks.
 
@@ -8,7 +8,7 @@ The same game engine runs a fixed maze and a configurable multiverse mode. In th
 
 I worked on the core [maze logic](app/src/main/java/pacman/maze) and designed [enemy behaviours](app/src/main/java/pacman/monsters).
 
-This repository is a personal copy of a team project by **Ruiyun Hu**, **Zhicheng Wang** and **Ruipu Gao**. It preserves the original commit history from the course repository's `main` branch.
+The game was developed by **Ruiyun Hu**, **Zhicheng Wang** and **Ruipu Gao**.
 
 ## Run the game
 
