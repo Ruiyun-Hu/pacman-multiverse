@@ -1,35 +1,23 @@
+# Gradle and Java
+.gradle/
 build/
-.gradle
-app/bin/
-
+out/
+bin/
 *.class
 
-# Log file
-*.log
-Log.txt
-
-# BlueJ files
-*.ctxt
+# IDE and OS files
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
 .DS_Store
-out/
-dist/
-# User-specific stuff
+Thumbs.db
 
-# AWS User-specific
-.idea/**/aws.xml
-
-# Generated files
-.idea/**/contentModel.xml
-
-# Sensitive or high-churn files
-.idea/**/dataSources/
-.idea/**/dataSources.ids
-.idea/**/dataSources.local.xml
-.idea/**/sqlDataSources.xml
-.idea/**/dynamic.xml
-.idea/**/uiDesigner.xml
-.idea/**/dbnavigator.xml
-
-# Gradle
-.idea/**/gradle.xml
-.idea/**/libraries
+# Runtime output and local settings
+Log.txt
+statistics.txt
+*.log
+.env
+.env.*
